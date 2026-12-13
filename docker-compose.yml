@@ -39,6 +39,12 @@ services:
     environment:
       <<: *env
       DB_URL: jdbc:postgresql://postgres:5432/users
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URI: http://localhost:8080/login/oauth2/code/github
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_URL: http://localhost:8080
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }

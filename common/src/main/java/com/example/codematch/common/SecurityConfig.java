@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -57,13 +59,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, ObjectProvider<LoginSetup> logins) throws Exception {
         http.csrf(csrf -> csrf.disable()); // tokens are sent in a header, never in a cookie
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(a -> a
-                .requestMatchers("/", "/index.html", "/favicon.ico", "/error", "/api/health", "/api/auth/**").permitAll()
+                .requestMatchers("/", "/index.html", "/favicon.ico", "/error", "/api/health", "/api/options", "/api/auth/**",
+                        "/oauth2/**", "/login/oauth2/**").permitAll()
                 .anyRequest().authenticated());
         http.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
+        for (LoginSetup login : logins) {
+            login.apply(http);
+        }
+        // API calls without a token get 401, never a redirect to a sign-in page
+        http.exceptionHandling(e -> e.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()));
         return http.build();
     }
 }

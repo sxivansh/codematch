@@ -24,7 +24,7 @@ spring:
             - id: users
               uri: lb://user-service
               predicates:
-                - Path=/api/users,/api/users/**,/api/health
+                - Path=/api/users,/api/users/**,/api/blocks,/api/reports,/api/health,/api/options,/oauth2/**,/login/oauth2/**
             - id: matching
               uri: lb://matching-service
               predicates:

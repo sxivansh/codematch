@@ -10,26 +10,35 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:2rem 1.25rem}
 main{max-width:68rem;margin:0 auto}
 h1,h2{font-family:"Space Grotesk",Inter,system-ui,sans-serif;margin:0}
+a{color:var(--acc);overflow-wrap:anywhere}
 [hidden]{display:none!important}
 header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:2rem}
 .mute{color:var(--mute)}
+.small{font-size:.875rem}
 .cols{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start}
 .cols>div{flex:1 1 20rem;min-width:0}
 .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.75rem}
+.box+.box{margin-top:1.5rem}
 .deep{background:var(--deep)}
-button,input{font:inherit;min-height:46px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:.5rem 1.1rem}
-button{cursor:pointer;transition:transform .18s}
-button:hover:not(:disabled){transform:translateY(-1px)}
+button,input,select,textarea,.btn{font:inherit;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--deep);color:var(--ink);padding:.5rem 1.1rem}
+button,.btn{cursor:pointer;transition:transform .18s;background:transparent}
+button:hover:not(:disabled),.btn:hover{transform:translateY(-1px)}
 button:disabled{opacity:.5;cursor:default}
-button.main{background:var(--acc);color:var(--bg);border:0;font-weight:600}
-input{width:100%;margin-bottom:.75rem}
-.row{display:flex;gap:.75rem;margin-top:1rem}
-.row button{flex:1}
-.avatar{width:72px;height:72px;border-radius:50%;background:var(--acc);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:700}
+button.main,.btn.main{background:var(--acc);color:var(--bg);border:0;font-weight:600}
+.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+button.tiny,select.tiny{flex:0 0 auto;min-height:32px;padding:.1rem .8rem;font-size:.8125rem;border-radius:999px;color:var(--mute)}
+input,textarea{width:100%;margin-bottom:.75rem}
+input[type=checkbox]{width:auto;min-height:0;margin-right:.5rem}
+label{display:block}
+.row{display:flex;gap:.75rem;margin-top:1rem;flex-wrap:wrap}
+.row>button{flex:1}
+.avatar{width:72px;height:72px;border-radius:50%;background:var(--acc);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:700;object-fit:cover}
 .chips{display:flex;flex-wrap:wrap;gap:.5rem}
 .chip{border:1px solid var(--line);border-radius:999px;padding:.3rem .8rem;font-size:.875rem}
-#log{font:.8125rem/1.9 ui-monospace,monospace;min-height:12rem;overflow-wrap:anywhere}
-#matches li{margin:.3rem 0}
+.links{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.75rem;font-size:.875rem}
+#log{font:.8125rem/1.9 ui-monospace,monospace;min-height:8rem;overflow-wrap:anywhere}
+#matches{list-style:none;padding:0}
+#matches li{padding:.75rem 0;border-top:1px solid var(--line)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .rise{animation:rise .3s ease}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -42,13 +51,19 @@ input{width:100%;margin-bottom:.75rem}
   <div id="who" class="mute" hidden><span id="count"></span> <button id="out">Sign out</button></div>
 </header>
 
-<section id="auth" class="box" style="max-width:26rem;margin:0 auto">
-  <p class="mute">A demo for developers to find collaborators. Profiles you swipe on are invented samples. Do not use a real password; data resets when the server restarts. This live demo runs the services inside one app; the full setup in the code connects them through Kafka.</p>
+<section id="auth" class="box" style="max-width:28rem;margin:0 auto">
+  <p class="mute">Find developers to build things with.</p>
+  <div id="github-box" hidden>
+    <a class="btn main" id="github" href="/oauth2/authorization/github">Continue with GitHub</a>
+    <p class="mute small">For developers: you need at least one public repository. Your name, photo, bio and main languages will be visible to other signed-in developers. Your email is never shown to others and is only used for match emails if you turn them on. You can delete your account at any time.</p>
+    <p class="mute small">Or try it as a guest. Guests see sample profiles only and are not shown to anyone.</p>
+  </div>
+  <p id="demo-note" class="mute small">Guest demo: the profiles are invented samples. Do not use a real password.</p>
   <form id="form">
     <input id="name" placeholder="Your first name (new account)" maxlength="40" autocomplete="given-name" aria-label="First name">
     <input id="user" placeholder="Username (a-z, 0-9, _)" maxlength="20" autocomplete="username" aria-label="Username" required>
     <input id="pass" type="password" placeholder="Password (8+ characters)" maxlength="72" autocomplete="off" aria-label="Password" required>
-    <div class="row"><button class="main" value="register">Create account</button><button value="login">Sign in</button></div>
+    <div class="row"><button class="main" value="register">Create guest account</button><button value="login">Sign in</button></div>
   </form>
   <p id="error" role="alert" style="color:#ff9d9d;margin-bottom:0"></p>
 </section>
@@ -57,16 +72,30 @@ input{width:100%;margin-bottom:.75rem}
   <div>
     <div id="card" class="box"></div>
     <div class="row" id="actions"><button id="pass-btn">Pass</button><button id="connect" class="main">Connect</button></div>
+    <details class="box" id="profile" style="margin-top:1.5rem">
+      <summary style="cursor:pointer">Your profile</summary>
+      <form id="profile-form" style="margin-top:1rem">
+        <label class="small">Name<input id="p-name" maxlength="40" required></label>
+        <label class="small">Headline<input id="p-headline" maxlength="60"></label>
+        <label class="small">About you<textarea id="p-bio" maxlength="300" rows="3"></textarea></label>
+        <label class="small">Skills, separated by commas<input id="p-skills" maxlength="200"></label>
+        <label class="small">Other developer profiles, one per line (GitLab, Stack Overflow, LeetCode, Codeforces, CodeChef, HackerRank, Kaggle, dev.to, Medium, LinkedIn)
+          <textarea id="p-links" rows="3" placeholder="https://leetcode.com/u/yourname"></textarea></label>
+        <label class="small" id="p-mail-row"><input type="checkbox" id="p-mail">Email me when I get a match</label>
+        <div class="row"><button class="main">Save profile</button><button type="button" id="delete">Delete account</button></div>
+        <p id="p-status" role="status" class="small"></p>
+      </form>
+    </details>
   </div>
   <div>
+    <div class="box"><h2 style="font-size:1.1rem">Your matches</h2><ul id="matches"></ul></div>
     <div class="box deep"><h2 style="font-size:1.1rem;margin-bottom:1rem">Behind the scenes</h2><div id="log" aria-live="polite"></div></div>
-    <div class="box" style="margin-top:1.5rem"><h2 style="font-size:1.1rem">Your matches</h2><ul id="matches"></ul></div>
   </div>
 </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-let token = null, queue = [], names = new Map(), seen = 0;
+let token = null, queue = [], seen = 0, me = null, options = { github: false, email: false };
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -74,57 +103,120 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
-async function api(path, options = {}) {
+async function api(path, request = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { ...request, headers });
   if (res.status === 401 && token) { signOut(); throw new Error('Please sign in again.'); }
   if (!res.ok) {
-    const messages = { 400: 'Check the fields: username a-z 0-9 _, password 8 or more characters.',
-      401: 'Wrong username or password.', 409: 'That username is taken.', 429: 'Too many attempts. Wait a minute.' };
+    const messages = { 400: 'Please check what you entered. Links must be https links to the listed developer sites.',
+      401: 'Wrong username or password.', 409: 'That is already taken or done.', 429: 'Too many attempts. Wait a minute.' };
     throw new Error(messages[res.status] || 'Something went wrong (' + res.status + ').');
   }
-  return res.status === 204 ? null : res.json();
+  return res.status === 204 || res.status === 202 && !res.headers.get('content-type') ? null : res.json();
 }
+const send = (method, path, body) => api(path, { method, body: body && JSON.stringify(body) });
+
 function log(text, color) {
   const line = el('div', text, 'rise');
   line.style.color = color || 'var(--ink)';
   $('log').prepend(line);
   while ($('log').children.length > 10) $('log').lastChild.remove();
 }
+function avatar(p) {
+  if (p.avatarUrl && p.avatarUrl.startsWith('https://avatars.githubusercontent.com/')) {
+    const img = el('img', '', 'avatar');
+    img.src = p.avatarUrl; img.alt = '';
+    return img;
+  }
+  return el('div', p.displayName.slice(0, 1).toUpperCase(), 'avatar');
+}
+function links(p) {
+  const box = el('div', '', 'links');
+  const all = (p.github ? ['https://github.com/' + encodeURIComponent(p.github)] : []).concat(p.links);
+  all.forEach((url) => {
+    if (!url.startsWith('https://')) return;
+    const a = el('a', url.replace('https://', '').replace(/^www\./, '').replace(/\/$/, ''));
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    box.append(a);
+  });
+  return box;
+}
+// hide and report, offered for real people only
+function safety(p) {
+  const row = el('div', '', 'row');
+  if (p.sample) return row;
+  const hide = el('button', 'Hide', 'tiny'), why = el('select', '', 'tiny');
+  hide.type = 'button';
+  why.setAttribute('aria-label', 'Report ' + p.displayName);
+  [['', 'Report…'], ['spam', 'Spam'], ['fake', 'Fake profile'], ['abuse', 'Abuse'], ['other', 'Something else']]
+    .forEach(([value, label]) => { const o = el('option', label); o.value = value; why.append(o); });
+  const done = async (path, body, message) => {
+    try { await send('POST', path, body); log(message, 'var(--mute)'); await refresh(); }
+    catch (e) { log(e.message, '#ff9d9d'); }
+  };
+  hide.onclick = () => done('/api/blocks', { userId: p.id }, 'Hidden. You will not see each other.');
+  why.onchange = () => why.value && done('/api/reports', { userId: p.id, reason: why.value }, 'Reported and hidden.');
+  row.append(hide, why);
+  return row;
+}
 function render() {
   const card = $('card'), p = queue[0];
   card.replaceChildren();
   $('actions').hidden = !p;
-  if (!p) { card.append(el('p', "You've seen everyone.", 'mute')); return; }
+  if (!p) { card.append(el('p', "You've seen everyone for now.", 'mute')); return; }
   const skills = el('div', '', 'chips');
   p.skills.forEach((s) => skills.append(el('span', s, 'chip')));
   const name = el('h2', p.displayName);
   name.style.cssText = 'margin-top:1rem;font-size:2rem';
-  card.append(el('div', p.displayName.slice(0, 1).toUpperCase(), 'avatar'), name,
-    el('div', p.headline + (p.sample ? ' · sample profile' : ''), 'mute'), el('p', p.bio), skills);
+  card.append(avatar(p), name,
+    el('div', p.headline + (p.sample ? ' · sample profile' : ''), 'mute'), el('p', p.bio), skills, links(p), safety(p));
 }
 async function loadMatches() {
   const list = await api('/api/matches');
-  $('count').textContent = list.length + (list.length === 1 ? ' match ·' : ' matches ·');
-  $('matches').replaceChildren(...list.map((m) => el('li', names.get(m.userId) || 'Member ' + m.userId)));
-  if (!list.length) $('matches').append(el('li', 'None yet', 'mute'));
+  // profiles that are hidden or deleted are not returned, so those matches drop out of the list
+  const ids = list.slice(0, 50).map((m) => m.userId);
+  const people = ids.length ? await api('/api/users/by-ids?ids=' + ids.join(',')) : [];
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const shown = ids.map((id) => byId.get(id)).filter(Boolean);
+  $('count').textContent = shown.length + (shown.length === 1 ? ' match ·' : ' matches ·');
+  $('matches').replaceChildren(...shown.map((p) => {
+    const li = el('li');
+    li.append(el('strong', p.displayName), links(p), safety(p));
+    return li;
+  }));
+  if (!shown.length) $('matches').append(el('li', 'None yet', 'mute'));
+  return byId;
 }
-async function start() {
-  const [people, swiped, notes] = await Promise.all([api('/api/users'), api('/api/swipes'), api('/api/notifications')]);
-  names = new Map(people.map((p) => [p.id, p.displayName]));
+async function refresh() {
+  const [people, swiped] = await Promise.all([api('/api/users'), api('/api/swipes')]);
   queue = people.filter((p) => !swiped.includes(p.id));
-  seen = notes.length;
-  $('auth').hidden = true; $('app').hidden = false; $('who').hidden = false;
-  $('log').replaceChildren();
-  log('waiting for a swipe', 'var(--mute)');
   render();
   await loadMatches();
 }
+function fillProfile() {
+  $('p-name').value = me.profile.displayName;
+  $('p-headline').value = me.profile.headline;
+  $('p-bio').value = me.profile.bio;
+  $('p-skills').value = me.profile.skills.join(', ');
+  $('p-links').value = me.profile.links.join('\n');
+  $('p-mail').checked = me.emailOptIn;
+  $('p-mail-row').hidden = !(options.email && me.email);
+}
+async function start() {
+  me = await api('/api/users/me');
+  const notes = await api('/api/notifications');
+  seen = notes.length;
+  fillProfile();
+  $('auth').hidden = true; $('app').hidden = false; $('who').hidden = false;
+  $('log').replaceChildren();
+  log('waiting for a swipe', 'var(--mute)');
+  await refresh();
+}
 function signOut() {
-  token = null;
+  token = null; me = null;
   $('auth').hidden = false; $('app').hidden = true; $('who').hidden = true;
-  $('pass').value = '';
+  $('pass').value = ''; $('profile').open = false; $('p-status').textContent = '';
 }
 // match.created is handled asynchronously, so ask a few times before giving up
 async function waitForNotification() {
@@ -132,8 +224,9 @@ async function waitForNotification() {
     const notes = await api('/api/notifications');
     if (notes.length > seen) {
       seen = notes.length;
-      log('match.created → notification for you and ' + (names.get(notes[0].otherId) || 'them'), 'var(--acc)');
-      await loadMatches();
+      const byId = await loadMatches();
+      const other = byId.get(notes[0].otherId);
+      log('match.created → it is a match' + (other ? ' with ' + other.displayName : ''), 'var(--acc)');
       return;
     }
     await new Promise((r) => setTimeout(r, 400));
@@ -144,7 +237,7 @@ async function swipe(like) {
   if (!p) return;
   $('connect').disabled = $('pass-btn').disabled = true;
   try {
-    const res = await api('/api/swipes', { method: 'POST', body: JSON.stringify({ toId: p.id, like }) });
+    const res = await send('POST', '/api/swipes', { toId: p.id, like });
     log(res.event + '  ' + p.displayName + (like ? '  CONNECT' : '  PASS'));
     queue.shift();
     render();
@@ -159,13 +252,48 @@ $('form').addEventListener('submit', async (event) => {
   if (action === 'register') body.displayName = $('name').value.trim() || body.username;
   $('error').textContent = '';
   try {
-    token = (await api('/api/auth/' + action, { method: 'POST', body: JSON.stringify(body) })).token;
+    token = (await send('POST', '/api/auth/' + action, body)).token;
     await start();
   } catch (e) { $('error').textContent = e.message; }
 });
+$('profile-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const list = (text, by) => text.split(by).map((s) => s.trim()).filter(Boolean);
+  try {
+    me = await send('PUT', '/api/users/me', {
+      displayName: $('p-name').value.trim(), headline: $('p-headline').value, bio: $('p-bio').value,
+      skills: list($('p-skills').value, ','), links: list($('p-links').value, '\n'), emailOptIn: $('p-mail').checked });
+    fillProfile();
+    $('p-status').textContent = 'Saved.';
+  } catch (e) { $('p-status').textContent = e.message; }
+});
+// two clicks instead of a browser dialog
+$('delete').onclick = async () => {
+  if ($('delete').textContent !== 'Click again to delete') { $('delete').textContent = 'Click again to delete'; return; }
+  try { await send('DELETE', '/api/users/me'); signOut(); $('error').textContent = 'Your account was deleted.'; }
+  catch (e) { $('p-status').textContent = e.message; }
+  $('delete').textContent = 'Delete account';
+};
+// only accept a token in the address if this tab started the GitHub sign-in
+$('github').onclick = () => { try { sessionStorage.setItem('github', '1'); } catch (e) { /* storage off */ } };
+function startedHere() {
+  try { const yes = sessionStorage.getItem('github') === '1'; sessionStorage.removeItem('github'); return yes; }
+  catch (e) { return false; }
+}
 $('connect').onclick = () => swipe(true);
 $('pass-btn').onclick = () => swipe(false);
 $('out').onclick = signOut;
+
+(async () => {
+  // GitHub sign-in comes back with the token in the fragment; remove it from the address bar at once
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  try { options = await api('/api/options'); } catch (e) { /* guest demo still works */ }
+  $('github-box').hidden = !options.github;
+  $('demo-note').hidden = options.github;
+  if (hash.get('error')) $('error').textContent = 'GitHub sign-in did not complete. You need at least one public repository.';
+  if (hash.get('token') && startedHere()) { token = hash.get('token'); await start(); }
+})();
 </script>
 </body>
 </html>

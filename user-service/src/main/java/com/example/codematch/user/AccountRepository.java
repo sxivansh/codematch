@@ -8,9 +8,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByUsername(String username);
 
-    List<Account> findTop50ByIdNotOrderById(long id);
+    Optional<Account> findByGithubId(long githubId);
 
-    List<Account> findTop50BySampleTrueAndIdNotOrderById(long id);
+    List<Account> findTop200ByGithubIdNotNullOrderByIdDesc();
 
     List<Account> findBySampleTrueOrderById();
+
+    long countByGithubIdIsNullAndSampleFalse();
+
+    Optional<Account> findFirstByGithubIdIsNullAndSampleFalseOrderById();
 }
