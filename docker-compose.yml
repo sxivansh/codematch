@@ -1,0 +1,62 @@
+# The full microservices setup. Needs a .env file: see .env.example
+x-service: &service
+  restart: on-failure
+  environment: &env
+    DB_USER: codematch
+    DB_PASSWORD: ${DB_PASSWORD:?set it in .env}
+    JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    KAFKA_SERVERS: kafka:9092
+    EUREKA_URL: http://discovery:8761/eureka
+    REDIS_HOST: redis
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: codematch
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set it in .env}
+    volumes:
+      - ./db-init.sql:/docker-entrypoint-initdb.d/db-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "codematch"]
+      interval: 3s
+      retries: 20
+  kafka:
+    image: apache/kafka:4.0.0
+  redis:
+    image: redis:7
+  discovery:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile.service, args: { MODULE: discovery } }
+  gateway:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile.service, args: { MODULE: gateway } }
+    ports: ["8080:8080"]
+    depends_on: [discovery, redis]
+  user-service:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile.service, args: { MODULE: user-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/users
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+  matching-service:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile.service, args: { MODULE: matching-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/matching
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+  notification-service:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile.service, args: { MODULE: notification-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/notifications
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }

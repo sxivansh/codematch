@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeMatch</title>
+<style>
+:root{--bg:#0e1118;--card:#171b26;--deep:#0a0c12;--line:#2a3042;--ink:#eef1f8;--mute:#a8b0c3;--acc:#c7f36b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:2rem 1.25rem}
+main{max-width:68rem;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,system-ui,sans-serif;margin:0}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:2rem}
+.mute{color:var(--mute)}
+.cols{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start}
+.cols>div{flex:1 1 20rem;min-width:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.75rem}
+.deep{background:var(--deep)}
+button,input{font:inherit;min-height:46px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:.5rem 1.1rem}
+button{cursor:pointer;transition:transform .18s}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--acc);color:var(--bg);border:0;font-weight:600}
+input{width:100%;margin-bottom:.75rem}
+.row{display:flex;gap:.75rem;margin-top:1rem}
+.row button{flex:1}
+.avatar{width:72px;height:72px;border-radius:50%;background:var(--acc);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{border:1px solid var(--line);border-radius:999px;padding:.3rem .8rem;font-size:.875rem}
+#log{font:.8125rem/1.9 ui-monospace,monospace;min-height:12rem;overflow-wrap:anywhere}
+#matches li{margin:.3rem 0}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.rise{animation:rise .3s ease}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>CodeMatch</h1>
+  <div id="who" class="mute" hidden><span id="count"></span> <button id="out">Sign out</button></div>
+</header>
+
+<section id="auth" class="box" style="max-width:26rem;margin:0 auto">
+  <p class="mute">A demo for developers to find collaborators. Profiles you swipe on are invented samples. Do not use a real password; data resets when the server restarts. This live demo runs the services inside one app; the full setup in the code connects them through Kafka.</p>
+  <form id="form">
+    <input id="name" placeholder="Your first name (new account)" maxlength="40" autocomplete="given-name" aria-label="First name">
+    <input id="user" placeholder="Username (a-z, 0-9, _)" maxlength="20" autocomplete="username" aria-label="Username" required>
+    <input id="pass" type="password" placeholder="Password (8+ characters)" maxlength="72" autocomplete="off" aria-label="Password" required>
+    <div class="row"><button class="main" value="register">Create account</button><button value="login">Sign in</button></div>
+  </form>
+  <p id="error" role="alert" style="color:#ff9d9d;margin-bottom:0"></p>
+</section>
+
+<section id="app" class="cols" hidden>
+  <div>
+    <div id="card" class="box"></div>
+    <div class="row" id="actions"><button id="pass-btn">Pass</button><button id="connect" class="main">Connect</button></div>
+  </div>
+  <div>
+    <div class="box deep"><h2 style="font-size:1.1rem;margin-bottom:1rem">Behind the scenes</h2><div id="log" aria-live="polite"></div></div>
+    <div class="box" style="margin-top:1.5rem"><h2 style="font-size:1.1rem">Your matches</h2><ul id="matches"></ul></div>
+  </div>
+</section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = null, queue = [], names = new Map(), seen = 0;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;   // never innerHTML: profile text is user input
+  if (cls) e.className = cls;
+  return e;
+}
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && token) { signOut(); throw new Error('Please sign in again.'); }
+  if (!res.ok) {
+    const messages = { 400: 'Check the fields: username a-z 0-9 _, password 8 or more characters.',
+      401: 'Wrong username or password.', 409: 'That username is taken.', 429: 'Too many attempts. Wait a minute.' };
+    throw new Error(messages[res.status] || 'Something went wrong (' + res.status + ').');
+  }
+  return res.status === 204 ? null : res.json();
+}
+function log(text, color) {
+  const line = el('div', text, 'rise');
+  line.style.color = color || 'var(--ink)';
+  $('log').prepend(line);
+  while ($('log').children.length > 10) $('log').lastChild.remove();
+}
+function render() {
+  const card = $('card'), p = queue[0];
+  card.replaceChildren();
+  $('actions').hidden = !p;
+  if (!p) { card.append(el('p', "You've seen everyone.", 'mute')); return; }
+  const skills = el('div', '', 'chips');
+  p.skills.forEach((s) => skills.append(el('span', s, 'chip')));
+  const name = el('h2', p.displayName);
+  name.style.cssText = 'margin-top:1rem;font-size:2rem';
+  card.append(el('div', p.displayName.slice(0, 1).toUpperCase(), 'avatar'), name,
+    el('div', p.headline + (p.sample ? ' · sample profile' : ''), 'mute'), el('p', p.bio), skills);
+}
+async function loadMatches() {
+  const list = await api('/api/matches');
+  $('count').textContent = list.length + (list.length === 1 ? ' match ·' : ' matches ·');
+  $('matches').replaceChildren(...list.map((m) => el('li', names.get(m.userId) || 'Member ' + m.userId)));
+  if (!list.length) $('matches').append(el('li', 'None yet', 'mute'));
+}
+async function start() {
+  const [people, swiped, notes] = await Promise.all([api('/api/users'), api('/api/swipes'), api('/api/notifications')]);
+  names = new Map(people.map((p) => [p.id, p.displayName]));
+  queue = people.filter((p) => !swiped.includes(p.id));
+  seen = notes.length;
+  $('auth').hidden = true; $('app').hidden = false; $('who').hidden = false;
+  $('log').replaceChildren();
+  log('waiting for a swipe', 'var(--mute)');
+  render();
+  await loadMatches();
+}
+function signOut() {
+  token = null;
+  $('auth').hidden = false; $('app').hidden = true; $('who').hidden = true;
+  $('pass').value = '';
+}
+// match.created is handled asynchronously, so ask a few times before giving up
+async function waitForNotification() {
+  for (let i = 0; i < 6; i++) {
+    const notes = await api('/api/notifications');
+    if (notes.length > seen) {
+      seen = notes.length;
+      log('match.created → notification for you and ' + (names.get(notes[0].otherId) || 'them'), 'var(--acc)');
+      await loadMatches();
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+async function swipe(like) {
+  const p = queue[0];
+  if (!p) return;
+  $('connect').disabled = $('pass-btn').disabled = true;
+  try {
+    const res = await api('/api/swipes', { method: 'POST', body: JSON.stringify({ toId: p.id, like }) });
+    log(res.event + '  ' + p.displayName + (like ? '  CONNECT' : '  PASS'));
+    queue.shift();
+    render();
+    if (like) await waitForNotification();
+  } catch (e) { log(e.message, '#ff9d9d'); }
+  $('connect').disabled = $('pass-btn').disabled = false;
+}
+$('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const action = event.submitter ? event.submitter.value : 'login';
+  const body = { username: $('user').value.trim(), password: $('pass').value };
+  if (action === 'register') body.displayName = $('name').value.trim() || body.username;
+  $('error').textContent = '';
+  try {
+    token = (await api('/api/auth/' + action, { method: 'POST', body: JSON.stringify(body) })).token;
+    await start();
+  } catch (e) { $('error').textContent = e.message; }
+});
+$('connect').onclick = () => swipe(true);
+$('pass-btn').onclick = () => swipe(false);
+$('out').onclick = signOut;
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# One microservice, chosen with --build-arg MODULE=...
+FROM maven:3.9-eclipse-temurin-17 AS build
+ARG MODULE
+WORKDIR /app
+COPY . .
+RUN mvn -q -DskipTests package -pl ${MODULE} -am
+
+FROM eclipse-temurin:17-jre
+ARG MODULE
+WORKDIR /app
+COPY --from=build /app/${MODULE}/target/${MODULE}-1.0.0-exec.jar app.jar
+USER 1000
+CMD ["java", "-Duser.timezone=UTC", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
